@@ -13,7 +13,7 @@ const testSecret = "test-signing-secret"
 
 func TestVerifySignedURL_RoundTrip(t *testing.T) {
 	raw, err := buildSignedURL("https://cdn.example.com", "uploads/doc.pdf", testSecret,
-		"PUT", "application/pdf", time.Now().Add(5*time.Minute))
+		&SignedURLOptions{Method: "PUT", ContentType: "application/pdf", Expires: 5 * time.Minute})
 	if err != nil {
 		t.Fatalf("buildSignedURL: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestVerifySignedURL_RoundTrip(t *testing.T) {
 
 func TestVerifySignedURL_TamperedSignature(t *testing.T) {
 	raw, _ := buildSignedURL("https://cdn.example.com", "a.txt", testSecret,
-		"GET", "", time.Now().Add(time.Minute))
+		&SignedURLOptions{Method: "GET", Expires: time.Minute})
 
 	// Flip the signed method without re-signing.
 	tampered := strings.Replace(raw, "X-Obj-Method=GET", "X-Obj-Method=PUT", 1)
@@ -46,7 +46,7 @@ func TestVerifySignedURL_TamperedSignature(t *testing.T) {
 
 func TestVerifySignedURL_WrongSecret(t *testing.T) {
 	raw, _ := buildSignedURL("https://cdn.example.com", "a.txt", testSecret,
-		"GET", "", time.Now().Add(time.Minute))
+		&SignedURLOptions{Method: "GET", Expires: time.Minute})
 	if _, err := VerifySignedURL(raw, "other-secret"); !errors.Is(err, ErrSignatureInvalid) {
 		t.Fatalf("err = %v, want ErrSignatureInvalid", err)
 	}
@@ -54,7 +54,7 @@ func TestVerifySignedURL_WrongSecret(t *testing.T) {
 
 func TestVerifySignedURL_MissingExpiry(t *testing.T) {
 	raw, _ := buildSignedURL("https://cdn.example.com", "a.txt", testSecret,
-		"GET", "", time.Now().Add(time.Minute))
+		&SignedURLOptions{Method: "GET", Expires: time.Minute})
 
 	// Drop the expiry parameter, leaving the signature in place.
 	u, _ := url.Parse(raw)
@@ -69,7 +69,7 @@ func TestVerifySignedURL_MissingExpiry(t *testing.T) {
 
 func TestVerifySignedURL_Expired(t *testing.T) {
 	raw, _ := buildSignedURL("https://cdn.example.com", "a.txt", testSecret,
-		"GET", "", time.Now().Add(-time.Second))
+		&SignedURLOptions{Method: "GET", Expires: -time.Second})
 	if _, err := VerifySignedURL(raw, testSecret); !errors.Is(err, ErrSignatureExpired) {
 		t.Fatalf("err = %v, want ErrSignatureExpired", err)
 	}

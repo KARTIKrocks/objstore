@@ -474,6 +474,8 @@ case errors.Is(err, objstore.ErrSignatureInvalid): // 403, bad signature
 case err == nil:
     // req.Method / req.Path / req.ContentType are authorized; enforce them,
     // then store.Put(...) the uploaded body (PUT) or store.Get(...) (GET).
+    // If req.ContentLength is set, reject the upload unless r.ContentLength
+    // equals it.
 }
 ```
 

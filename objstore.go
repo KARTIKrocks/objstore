@@ -217,10 +217,13 @@ func WithRecursive(recursive bool) ListOption {
 
 // SignedURLOptions configures signed URL generation.
 type SignedURLOptions struct {
-	Expires     time.Duration     // URL expiration time
-	Method      string            // HTTP method (GET, PUT)
-	ContentType string            // Content-Type for PUT requests
-	Headers     map[string]string // Additional headers
+	Expires     time.Duration // URL expiration time
+	Method      string        // HTTP method (GET, PUT)
+	ContentType string        // Content-Type for PUT requests
+	// ContentLength is the exact body size in bytes a PUT must have: zero
+	// means unconstrained, negative is rejected. See WithSignedContentLength.
+	ContentLength int64
+	Headers       map[string]string // Additional headers
 }
 
 // SignedURLOption is a function that modifies SignedURLOptions.
@@ -244,6 +247,24 @@ func WithMethod(method string) SignedURLOption {
 func WithSignedContentType(contentType string) SignedURLOption {
 	return func(o *SignedURLOptions) {
 		o.ContentType = contentType
+	}
+}
+
+// WithSignedContentLength restricts a PUT signed URL to a body of exactly n
+// bytes, so the holder of the URL cannot upload more than was approved. Check n
+// against your size limit before signing: it is an exact size, not a maximum.
+//
+// SignedURL fails rather than issue an unrestricted URL: with ErrInvalidConfig
+// if n is not positive, and with ErrNotImplemented on backends that cannot
+// enforce a size (GCS and Azure). S3 enforces it server-side; for the local and
+// memory backends the handler serving the URL must enforce
+// SignedRequest.ContentLength. It has no effect on other methods.
+func WithSignedContentLength(n int64) SignedURLOption {
+	if n <= 0 {
+		n = -1 // keep "invalid" distinct from "not set"
+	}
+	return func(o *SignedURLOptions) {
+		o.ContentLength = n
 	}
 }
 

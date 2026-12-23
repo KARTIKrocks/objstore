@@ -20,6 +20,31 @@ url, err := store.SignedURL(ctx, "uploads/new-file.jpg",
 Cloud backends (`s3`, `gcs`, `azure`) presign natively against the provider's
 own signing scheme.
 
+## Limiting the upload size
+
+A `PUT` URL on its own accepts a body of any size. To pin it, have the client
+tell you the file size, check that against your limit, then sign it:
+
+```go
+if size <= 0 || size > maxUploadBytes {
+    return errTooLarge
+}
+
+url, err := store.SignedURL(ctx, "uploads/photo.jpg",
+    objstore.WithMethod("PUT"),
+    objstore.WithSignedContentType("image/jpeg"),
+    objstore.WithSignedContentLength(size),
+)
+```
+
+The upload must then be exactly `size` bytes.
+
+| Backend              | Enforcement                                |
+| -------------------- | ------------------------------------------ |
+| `s3` and compatibles | By the provider                            |
+| `local`, `memory`    | By your handler, using `req.ContentLength` |
+| `gcs`, `azure`       | Not supported: returns `ErrNotImplemented` |
+
 ## Local and memory
 
 The `local` and `memory` backends have no storage server of their own, so
@@ -53,6 +78,8 @@ case errors.Is(err, objstore.ErrSignatureInvalid): // 403, bad signature
 case err == nil:
     // req.Method / req.Path / req.ContentType are authorized; enforce them,
     // then store.Put(...) the uploaded body (PUT) or store.Get(...) (GET).
+    // If req.ContentLength is set, reject the upload unless r.ContentLength
+    // equals it.
 }
 ```
 

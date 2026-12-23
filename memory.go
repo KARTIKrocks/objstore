@@ -346,7 +346,7 @@ func (s *MemoryStorage) SignedURL(ctx context.Context, path string, opts ...Sign
 		}
 		return s.URL(ctx, path)
 	}
-	return buildSignedURL(s.baseURL, path, s.signingSecret, o.Method, o.ContentType, time.Now().Add(o.Expires))
+	return buildSignedURL(s.baseURL, path, s.signingSecret, o)
 }
 
 // Clear removes all files from memory.

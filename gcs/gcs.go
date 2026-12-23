@@ -453,6 +453,12 @@ func (st *Storage) URL(ctx context.Context, path string) (string, error) {
 // SignedURL returns a pre-signed URL for temporary access.
 func (st *Storage) SignedURL(ctx context.Context, path string, opts ...objstore.SignedURLOption) (string, error) {
 	options := objstore.ApplySignedURLOptions(opts)
+	if options.Method == http.MethodPut && options.ContentLength != 0 {
+		if options.ContentLength < 0 {
+			return "", fmt.Errorf("%w: signed content length must be positive", objstore.ErrInvalidConfig)
+		}
+		return "", fmt.Errorf("%w: GCS signed URLs cannot restrict the upload size", objstore.ErrNotImplemented)
+	}
 
 	objectName := st.objectName(path)
 

@@ -769,7 +769,7 @@ func (s *LocalStorage) SignedURL(ctx context.Context, path string, opts ...Signe
 		}
 		return s.URL(ctx, path)
 	}
-	return buildSignedURL(s.config.BaseURL, path, s.config.SigningSecret, o.Method, o.ContentType, time.Now().Add(o.Expires))
+	return buildSignedURL(s.config.BaseURL, path, s.config.SigningSecret, o)
 }
 
 // fullPath returns the full filesystem path, validating against path traversal.

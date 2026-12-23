@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.9] - 2026-12-23
+
+### Security
+
+- **GCS** and **Azure**: `golang.org/x/net` v0.58.0 → v0.65.0, which includes the fixes for GO-2026-6603, 6610, 6611, 6612 and 6617 (fixed in v0.60.0)
+- **Azure**: `github.com/klauspost/compress` v1.19.2 → v1.20.2, fixing GO-2026-6865 (a panic on two-block frames), pulled in through the Azure SDK
+
+### Added
+
+- `WithSignedContentLength(n)` restricts a `PUT` signed URL to a body of exactly `n` bytes, so whoever holds the URL can't upload more than you approved. S3 (and S3-compatible services) enforce it server-side. The local and memory backends carry it in the signature and return it as `SignedRequest.ContentLength`, which your upload handler must enforce. GCS and Azure can't enforce a size, so `SignedURL` returns `ErrNotImplemented` instead of issuing an unrestricted URL. Upgrade the `s3`, `gcs` and `azure` modules together with the root: an older backend module silently ignores the option
+
+### Changed
+
+- `VerifySignedURL` now rejects URLs whose method, path or content type contains a newline. URLs signed by earlier releases still verify
+- **S3**: updated AWS SDK dependencies: `aws-sdk-go-v2` v1.47.0 → v1.51.1, `config` v1.33.5 → v1.34.2, `credentials` v1.20.5 → v1.22.2, `feature/s3/manager` v1.23.7 → v1.23.41, `service/s3` v1.113.1 → v1.119.2, `smithy-go` v1.28.2 → v1.31.2
+- **GCS**: updated `cloud.google.com/go/storage` v1.68.0 → v1.72.0 and `google.golang.org/api` v0.298.0 → v0.319.0
+- **Azure**: updated `azcore` v1.23.1 → v1.24.1, `azidentity` v1.14.1 → v1.15.0 and `storage/azblob` v1.8.1 → v1.8.4
+- CI and `make` now take their tool versions (`golangci-lint`, `goimports`, `govulncheck`) from a shared `common.mk`, and CI fails if that file has drifted from its source
+
 ## [0.1.8] - 2026-09-23
 
 ### Added

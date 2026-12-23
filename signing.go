@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -19,6 +20,8 @@ const (
 	signParamMethod      = "X-Obj-Method"       // HTTP method the URL authorizes
 	signParamContentType = "X-Obj-Content-Type" // required Content-Type for PUT, if set
 	signParamSignature   = "X-Obj-Signature"    // hex HMAC-SHA256 of the canonical string
+
+	signParamContentLength = "X-Obj-Content-Length" // required body size for PUT, if set
 )
 
 // SignedRequest is the verified content of a signed URL: what operation it
@@ -28,26 +31,52 @@ type SignedRequest struct {
 	Method      string    // authorized HTTP method (GET, PUT, …)
 	ContentType string    // Content-Type the upload must use, empty if unconstrained
 	Expires     time.Time // instant after which the URL is invalid
+	// ContentLength is the exact size the upload body must have, zero if
+	// unconstrained. The handler has to enforce it.
+	ContentLength int64
 }
 
 // buildSignedURL produces an HMAC-signed URL for objectPath under baseURL,
-// authorizing method until expires (with an optional required content type for
-// uploads). The local and memory backends use it; cloud backends delegate to
+// authorizing method until expires (with an optional required content type and
+// body size for uploads). The local and memory backends use it; cloud backends delegate to
 // their provider's native presigning instead.
-func buildSignedURL(baseURL, objectPath, secret, method, contentType string, expires time.Time) (string, error) {
+func buildSignedURL(baseURL, objectPath, secret string, o *SignedURLOptions) (string, error) {
+	method, contentType, expires := o.Method, o.ContentType, time.Now().Add(o.Expires)
+	var contentLength int64
+	if method == http.MethodPut {
+		if o.ContentLength < 0 {
+			return "", fmt.Errorf("%w: signed content length must be positive", ErrInvalidConfig)
+		}
+		contentLength = o.ContentLength
+	}
+
 	u, err := url.Parse(baseURL)
 	if err != nil {
 		return "", fmt.Errorf("%w: invalid base URL: %w", ErrInvalidConfig, err)
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/") + "/" + strings.TrimPrefix(objectPath, "/")
+	// VerifySignedURL rejects newlines, so don't issue a URL it would refuse.
+	if strings.Contains(u.Path, "\n") {
+		return "", fmt.Errorf("%w: newline in signed URL path", ErrInvalidPath)
+	}
+	if strings.Contains(method+contentType, "\n") {
+		return "", fmt.Errorf("%w: newline in signed method or content type", ErrInvalidConfig)
+	}
 
 	q := u.Query()
+	// Drop optional parameters inherited from the base URL: the signature below
+	// covers only the values set for this call.
+	q.Del(signParamContentType)
+	q.Del(signParamContentLength)
 	q.Set(signParamExpires, strconv.FormatInt(expires.Unix(), 10))
 	q.Set(signParamMethod, method)
 	if contentType != "" {
 		q.Set(signParamContentType, contentType)
 	}
-	q.Set(signParamSignature, sign(secret, method, u.Path, expires.Unix(), contentType))
+	if contentLength > 0 {
+		q.Set(signParamContentLength, strconv.FormatInt(contentLength, 10))
+	}
+	q.Set(signParamSignature, sign(secret, method, u.Path, expires.Unix(), contentType, contentLength))
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }
@@ -79,7 +108,20 @@ func VerifySignedURL(rawURL, secret string) (*SignedRequest, error) {
 	method := q.Get(signParamMethod)
 	contentType := q.Get(signParamContentType)
 
-	want := sign(secret, method, u.Path, expiresUnix, contentType)
+	var contentLength int64
+	if raw := q.Get(signParamContentLength); raw != "" {
+		contentLength, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || contentLength <= 0 {
+			return nil, fmt.Errorf("%w: malformed content length", ErrSignatureInvalid)
+		}
+	}
+	// A newline would let one field absorb the next in the canonical string,
+	// for example folding the content length into the content type to drop it.
+	if strings.Contains(method+u.Path+contentType, "\n") {
+		return nil, fmt.Errorf("%w: malformed field", ErrSignatureInvalid)
+	}
+
+	want := sign(secret, method, u.Path, expiresUnix, contentType, contentLength)
 	if !hmac.Equal([]byte(got), []byte(want)) {
 		return nil, ErrSignatureInvalid
 	}
@@ -87,22 +129,29 @@ func VerifySignedURL(rawURL, secret string) (*SignedRequest, error) {
 		return nil, ErrSignatureExpired
 	}
 	return &SignedRequest{
-		Path:        u.Path,
-		Method:      method,
-		ContentType: contentType,
-		Expires:     time.Unix(expiresUnix, 0),
+		Path:          u.Path,
+		Method:        method,
+		ContentType:   contentType,
+		Expires:       time.Unix(expiresUnix, 0),
+		ContentLength: contentLength,
 	}, nil
 }
 
 // sign computes the hex HMAC-SHA256 over the canonical fields. The newline-joined
-// layout is unambiguous because none of the fields can contain a newline.
-func sign(secret, method, path string, expiresUnix int64, contentType string) string {
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(strings.Join([]string{
+// layout is unambiguous because VerifySignedURL rejects newlines in the fields.
+// contentLength is appended only when set, so URLs without one keep the
+// signature format of earlier releases.
+func sign(secret, method, path string, expiresUnix int64, contentType string, contentLength int64) string {
+	fields := []string{
 		method,
 		path,
 		strconv.FormatInt(expiresUnix, 10),
 		contentType,
-	}, "\n")))
+	}
+	if contentLength > 0 {
+		fields = append(fields, strconv.FormatInt(contentLength, 10))
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(strings.Join(fields, "\n")))
 	return hex.EncodeToString(mac.Sum(nil))
 }

@@ -494,6 +494,12 @@ func (st *Storage) URL(ctx context.Context, path string) (string, error) {
 // SignedURL returns a SAS URL for temporary access.
 func (st *Storage) SignedURL(ctx context.Context, path string, opts ...objstore.SignedURLOption) (string, error) {
 	options := objstore.ApplySignedURLOptions(opts)
+	if options.Method == http.MethodPut && options.ContentLength != 0 {
+		if options.ContentLength < 0 {
+			return "", fmt.Errorf("%w: signed content length must be positive", objstore.ErrInvalidConfig)
+		}
+		return "", fmt.Errorf("%w: Azure signed URLs cannot restrict the upload size", objstore.ErrNotImplemented)
+	}
 
 	if st.sharedKey == nil {
 		return "", fmt.Errorf("%w: signed URLs require shared key credentials", objstore.ErrNotImplemented)
