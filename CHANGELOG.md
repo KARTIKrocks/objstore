@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.9] - 2026-12-23
+
+### Added
+
+- `WithSignedContentLength(n)` restricts a `PUT` signed URL to a body of exactly `n` bytes, so whoever holds the URL can't upload more than you approved. S3 (and S3-compatible services) enforce it server-side. The local and memory backends carry it in the signature and return it as `SignedRequest.ContentLength`, which your upload handler must enforce. GCS and Azure can't enforce a size, so `SignedURL` returns `ErrNotImplemented` instead of issuing an unrestricted URL. Upgrade the `s3`, `gcs` and `azure` modules together with the root: an older backend module silently ignores the option
+
+### Changed
+
+- `VerifySignedURL` now rejects URLs whose method, path or content type contains a newline. URLs signed by earlier releases still verify
+
 ## [0.1.8] - 2026-09-23
 
 ### Added

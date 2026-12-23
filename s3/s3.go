@@ -655,6 +655,13 @@ func (st *Storage) SignedURL(ctx context.Context, path string, opts ...objstore.
 		if options.ContentType != "" {
 			input.ContentType = aws.String(options.ContentType)
 		}
+		if options.ContentLength < 0 {
+			return "", fmt.Errorf("%w: signed content length must be positive", objstore.ErrInvalidConfig)
+		}
+		if options.ContentLength > 0 {
+			// Signs the content-length header, so S3 rejects any other size.
+			input.ContentLength = aws.Int64(options.ContentLength)
+		}
 
 		result, err := st.presignClient.PresignPutObject(ctx, input, s3.WithPresignExpires(options.Expires))
 		if err != nil {
