@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"sync"
 	"testing"
 )
 
@@ -117,4 +118,14 @@ func TestSignedURL_DropsInheritedSigningParams(t *testing.T) {
 	if req.ContentLength != 0 || req.ContentType != "" {
 		t.Errorf("req = %+v", req)
 	}
+}
+
+// One option value may be shared by concurrent calls; run with -race.
+func TestSignedContentLength_OptionIsSafeToShare(t *testing.T) {
+	opt := WithSignedContentLength(0)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() { ApplySignedURLOptions([]SignedURLOption{opt}) })
+	}
+	wg.Wait()
 }

@@ -260,10 +260,10 @@ func WithSignedContentType(contentType string) SignedURLOption {
 // memory backends the handler serving the URL must enforce
 // SignedRequest.ContentLength. It has no effect on other methods.
 func WithSignedContentLength(n int64) SignedURLOption {
+	if n <= 0 {
+		n = -1 // keep "invalid" distinct from "not set"
+	}
 	return func(o *SignedURLOptions) {
-		if n <= 0 {
-			n = -1 // keep "invalid" distinct from "not set"
-		}
 		o.ContentLength = n
 	}
 }
