@@ -55,8 +55,19 @@ func buildSignedURL(baseURL, objectPath, secret string, o *SignedURLOptions) (st
 		return "", fmt.Errorf("%w: invalid base URL: %w", ErrInvalidConfig, err)
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/") + "/" + strings.TrimPrefix(objectPath, "/")
+	// VerifySignedURL rejects newlines, so don't issue a URL it would refuse.
+	if strings.Contains(u.Path, "\n") {
+		return "", fmt.Errorf("%w: newline in signed URL path", ErrInvalidPath)
+	}
+	if strings.Contains(method+contentType, "\n") {
+		return "", fmt.Errorf("%w: newline in signed method or content type", ErrInvalidConfig)
+	}
 
 	q := u.Query()
+	// Drop optional parameters inherited from the base URL: the signature below
+	// covers only the values set for this call.
+	q.Del(signParamContentType)
+	q.Del(signParamContentLength)
 	q.Set(signParamExpires, strconv.FormatInt(expires.Unix(), 10))
 	q.Set(signParamMethod, method)
 	if contentType != "" {

@@ -39,11 +39,11 @@ url, err := store.SignedURL(ctx, "uploads/photo.jpg",
 
 The upload must then be exactly `size` bytes.
 
-| Backend              | Enforcement                                    |
-| -------------------- | ---------------------------------------------- |
-| `s3` and compatibles | By the provider                                |
-| `local`, `memory`    | By your handler, using `req.ContentLength`     |
-| `gcs`, `azure`       | Not supported: returns `ErrNotImplemented`     |
+| Backend              | Enforcement                                |
+| -------------------- | ------------------------------------------ |
+| `s3` and compatibles | By the provider                            |
+| `local`, `memory`    | By your handler, using `req.ContentLength` |
+| `gcs`, `azure`       | Not supported: returns `ErrNotImplemented` |
 
 ## Local and memory
 

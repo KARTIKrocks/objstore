@@ -87,3 +87,34 @@ func TestSign_UnchangedWithoutContentLength(t *testing.T) {
 		t.Errorf("sign = %s, want %s", got, want)
 	}
 }
+
+// The issuer must not hand out a URL its own verifier would refuse.
+func TestSignedURL_RejectsNewlines(t *testing.T) {
+	store := NewMemoryStorage().WithBaseURL("https://api.example.com").WithSigningSecret("secret")
+	if got, err := store.SignedURL(t.Context(), "a\nb.txt"); !errors.Is(err, ErrInvalidPath) {
+		t.Errorf("path: url=%q error=%v, want ErrInvalidPath", got, err)
+	}
+	got, err := store.SignedURL(t.Context(), "a.txt",
+		WithMethod(http.MethodPut), WithSignedContentType("text/plain\nx"))
+	if !errors.Is(err, ErrInvalidConfig) {
+		t.Errorf("content type: url=%q error=%v, want ErrInvalidConfig", got, err)
+	}
+}
+
+// Signing parameters already on the base URL must not leak into the result.
+func TestSignedURL_DropsInheritedSigningParams(t *testing.T) {
+	store := NewMemoryStorage().
+		WithBaseURL("https://api.example.com?X-Obj-Content-Length=5&X-Obj-Content-Type=a%2Fb&tenant=1").
+		WithSigningSecret("secret")
+	signed, err := store.SignedURL(t.Context(), "a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := VerifySignedURL(signed, "secret")
+	if err != nil {
+		t.Fatalf("verify %s: %v", signed, err)
+	}
+	if req.ContentLength != 0 || req.ContentType != "" {
+		t.Errorf("req = %+v", req)
+	}
+}
