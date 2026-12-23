@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	cloud.google.com/go/storage v1.72.0
-	github.com/KARTIKrocks/objstore v0.1.8
+	github.com/KARTIKrocks/objstore v0.1.9
 	google.golang.org/api v0.319.0
 )
 

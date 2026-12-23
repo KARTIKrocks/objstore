@@ -3,7 +3,7 @@ module github.com/KARTIKrocks/objstore/s3
 go 1.27
 
 require (
-	github.com/KARTIKrocks/objstore v0.1.8
+	github.com/KARTIKrocks/objstore v0.1.9
 	github.com/aws/aws-sdk-go-v2 v1.51.1
 	github.com/aws/aws-sdk-go-v2/config v1.34.2
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.2
